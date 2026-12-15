@@ -225,13 +225,13 @@
 
 <script>
   // =========================================================
-  // 1. إعدادات Supabase (ضع بيانات مشروعك هنا عند جاهزيتها)
+  // 1. إعدادات Supabase
   // =========================================================
-  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  const SUPABASE_URL = "https://zwtaegdosxdthydkqfkw.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_EiNlYOp0wtpNnc3gjN4v_g_sxG7uPxS";
 
   let supabaseClient = null;
-  if (SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY !== "YOUR_SUPABASE_ANON_KEY") {
+  if (SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== "YOUR_SUPABASE_ANON_KEY") {
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
 
