@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Read to Speak — من القراءة إلى التحدث</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #273549;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand { font-size: 1.25rem; font-weight: 700; color: #60a5fa; }
+    .brand span { color: var(--accent); }
+    .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: 0.2s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn-accent { background: var(--accent); color: #052e16; }
+    .btn-accent:hover { background: #059669; color: white; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: var(--card-light); }
+    input, textarea, select {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 1rem;
+      width: 100%;
+    }
+    .ltr { direction: ltr; text-align: left; }
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .level-btn {
+      background: var(--card-light);
+      border: 2px solid transparent;
+      color: var(--text);
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      font-weight: bold;
+    }
+    .level-btn.active { border-color: var(--primary); background: #1d4ed833; }
+    .level-btn.done { border-color: var(--accent); }
+    .step-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .badge-input { background: #1d4ed844; color: #93c5fd; }
+    .badge-output { background: #04785744; color: #6ee7b7; }
+    .passage-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      font-size: 1.12rem;
+      line-height: 1.9;
+      margin: 12px 0;
+    }
+    .vocab-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .vocab-chip {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .vocab-chip.used {
+      background: #065f46;
+      border-color: var(--accent);
+      color: #ecfdf5;
+    }
+    .prompt-box {
+      background: #172554;
+      border-right: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    .status-bar {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Read <span>to</span> Speak</div>
+  <div class="row" id="authStatusArea">
+    <span id="userEmailDisplay" style="color: var(--muted); font-size: 0.9rem;">وضع الزائر (حفظ محلي)</span>
+    <button class="btn btn-outline" id="toggleAuthBtn" onclick="toggleAuthBox()">دخول بالإيميل لحفظ التقدم</button>
+    <button class="btn btn-outline hidden" id="logoutBtn" onclick="logoutUser()">خروج</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- صندوق تسجيل الدخول بالإيميل (Supabase) -->
+  <div class="card hidden" id="authCard">
+    <h3 style="margin-top:0;">تسجيل الدخول / إنشاء حساب بالإيميل</h3>
+    <p style="color: var(--muted); font-size: 0.9rem;">سجّل دخولك لحفظ مستواك والجلسات المكتملة والكلمات التي أتقنتها في السحابة.</p>
+    <div class="row" style="margin-bottom: 10px;">
+      <input type="email" id="authEmail" class="ltr" placeholder="your-email@example.com" style="max-width: 280px;" />
+      <input type="password" id="authPassword" class="ltr" placeholder="كلمة المرور (6 أحرف على الأقل)" style="max-width: 260px;" />
+      <button class="btn" onclick="signInEmail()">دخول</button>
+      <button class="btn btn-accent" onclick="signUpEmail()">حساب جديد</button>
+    </div>
+    <div id="authMessage" style="font-size: 0.9rem; color: var(--warning);"></div>
+  </div>
+
+  <!-- اختيار المستوى -->
+  <div class="card">
+    <div class="status-bar">
+      <strong>اختر المستوى والجلسة (من A2 إلى C1)</strong>
+      <span id="progressSummary">الجلسات المكتملة: 0 / 6</span>
+    </div>
+    <div class="level-grid" id="levelGrid"></div>
+  </div>
+
+  <!-- المرحلة 1: INPUT -->
+  <div class="card">
+    <span class="step-badge badge-input">المرحلة 1: المدخلات (Input — استمع واقرأ وردّد)</span>
+    <h2 id="lessonTitle" style="margin: 6px 0;"></h2>
+    <p id="lessonDesc" style="color: var(--muted); margin-top: 0;"></p>
+
+    <div class="row">
+      <button class="btn" onclick="speakPassage()">🔊 استمع للنص كاملاً</button>
+      <button class="btn btn-outline" onclick="stopSpeech()">⏹ إيقاف الصوت</button>
+    </div>
+
+    <div class="passage-box ltr" id="passageText"></div>
+
+    <div>
+      <strong>الكلمات والتعابير المستهدفة (اضغط لسماع النطق):</strong>
+      <div class="vocab-list ltr" id="vocabList"></div>
+    </div>
+  </div>
+
+  <!-- المرحلة 2: OUTPUT -->
+  <div class="card">
+    <span class="step-badge badge-output">المرحلة 2: المخرجات (Output — تحدّث وطبّق الكلمات)</span>
+    <p style="color: var(--muted); margin-top: 4px;">اقرأ الأسئلة التالية وأجب عنها بصوت مرتفع (أو اكتب إجابتك هنا) محاولاً استخدام الكلمات المستهدفة أعلاه:</p>
+
+    <div id="promptsContainer" class="ltr"></div>
+
+    <label for="outputText" style="display:block; margin-top: 14px; margin-bottom: 6px;">
+      <strong>اكتب ملخص إجابتك أو ما قلته باللغة الإنجليزية (سيتم تظليل الكلمات التي استخدمتها تلقائياً):</strong>
+    </label>
+    <textarea id="outputText" rows="5" class="ltr" placeholder="Write or dictate your spoken response here using the target words..." oninput="checkUsedWords()"></textarea>
+
+    <div class="row" style="margin-top: 14px; justify-content: space-between;">
+      <div id="wordMatchCounter" style="color: var(--accent); font-weight: bold;">الكلمات المستخدمة: 0</div>
+      <div class="row">
+        <button class="btn btn-outline" onclick="copyForAI()">📋 نسخ إجابتي للتصحيح مع AI</button>
+        <button class="btn btn-accent" onclick="completeSession()">✅ إكمال الجلسة وحفظ التقدم</button>
+      </div>
+    </div>
+    <div id="saveFeedback" style="margin-top: 10px; font-size: 0.9rem; color: var(--accent);"></div>
+  </div>
+
+</div>
+
+<script>
+  // =========================================================
+  // 1. إعدادات Supabase (ضع بيانات مشروعك هنا عند جاهزيتها)
+  // =========================================================
+  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+  let supabaseClient = null;
+  if (SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY !== "YOUR_SUPABASE_ANON_KEY") {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+
+  // =========================================================
+  // 2. محتوى المنهج (6 مستويات من A2 إلى C1)
+  // =========================================================
+  const CURRICULUM = [
+    {
+      id: "A2-1",
+      label: "A2 • المستوى 1",
+      title: "Daily Routine & Work Habits",
+      desc: "التحدث عن الروتين اليومي وتنظيم الوقت في العمل والحياة.",
+      passage: "Every morning, I wake up early and plan my priorities before checking my phone. Having a consistent routine helps me stay focused during busy shifts. In the evening, I set aside thirty minutes to review new English phrases and practice speaking out loud.",
+      vocab: ["priorities", "consistent", "focused", "set aside", "out loud"],
+      prompts: [
+        "1. What is the first thing you do every morning before starting work?",
+        "2. How do you stay focused when your day becomes very busy?",
+        "3. When do you set aside time to practice English?"
+      ]
+    },
+    {
+      id: "A2-2",
+      label: "A2 • المستوى 2",
+      title: "Solving Everyday Problems",
+      desc: "وصف المشكلات اليومية وكيفية إيجاد حلول عملية لها.",
+      passage: "Whenever I face a difficult problem, I try not to panic. First, I break the issue down into smaller parts so I can figure out what went wrong. Once I understand the root cause, finding a practical solution becomes much easier.",
+      vocab: ["face", "panic", "break down", "figure out", "root cause", "practical"],
+      prompts: [
+        "1. Describe a recent problem you faced and how you handled it.",
+        "2. Why is it helpful to break a big problem down into smaller parts?",
+        "3. Who do you ask for advice when you cannot figure something out?"
+      ]
+    },
+    {
+      id: "B1-1",
+      label: "B1 • المستوى 3",
+      title: "Building Long-Term Habits",
+      desc: "بناء العادات المستمرة والتغلب على الكسل وتأجيل المهام.",
+      passage: "Many people rely on motivation to achieve their goals, yet motivation often fades after a few days. Real progress comes from discipline and small daily actions. Even if you only improve by one percent each day, those efforts compound over time.",
+      vocab: ["rely on", "motivation", "fades", "discipline", "efforts", "compound"],
+      prompts: [
+        "1. Do you agree that discipline is more reliable than motivation? Why?",
+        "2. Tell me about a habit you built through small daily efforts.",
+        "3. What usually distracts you from staying consistent with your goals?"
+      ]
+    },
+    {
+      id: "B1-2",
+      label: "B1 • المستوى 4",
+      title: "Effective Communication",
+      desc: "مهارات التواصل الواضح والإقناع والاستماع الفعّال.",
+      passage: "Good communication is not just about speaking fluently; it is equally about listening attentively. When you pay close attention to what others mean, you avoid misunderstandings and build stronger trust. Clear explanations always save time and prevent unnecessary frustration.",
+      vocab: ["fluently", "attentively", "misunderstandings", "trust", "explanations", "frustration"],
+      prompts: [
+        "1. What makes someone a great communicator in your opinion?",
+        "2. Share an example where a simple misunderstanding caused a problem.",
+        "3. How can someone explain complex ideas in a simple way?"
+      ]
+    },
+    {
+      id: "B2-1",
+      label: "B2 • المستوى 5",
+      title: "Decision Making Under Pressure",
+      desc: "اتخاذ القرارات الصائبة تحت الضغط وتقييم المخاطر.",
+      passage: "Making sound decisions under pressure requires emotional control and clear criteria. Rather than rushing into an impulsive choice, experienced professionals weigh the potential risks against long-term benefits. Taking a brief pause often leads to far better outcomes.",
+      vocab: ["sound decisions", "criteria", "impulsive", "weigh", "potential risks", "outcomes"],
+      prompts: [
+        "1. How do you avoid making impulsive decisions when you are stressed?",
+        "2. Describe a tough decision where you had to weigh risks and benefits.",
+        "3. What criteria do you use before committing to a major project?"
+      ]
+    },
+    {
+      id: "C1-1",
+      label: "C1 • المستوى 6",
+      title: "Adaptability & Continuous Growth",
+      desc: "التكيّف مع التغيرات السريعة والتعلم المستمر.",
+      passage: "In a rapidly evolving world, adaptability has become a decisive advantage. Individuals who embrace constructive feedback and remain intellectually curious tend to thrive amid uncertainty. Growth rarely occurs inside one's comfort zone; it demands deliberate practice.",
+      vocab: ["rapidly evolving", "decisive", "embrace", "constructive feedback", "thrive", "deliberate practice"],
+      prompts: [
+        "1. Why is adaptability considered a decisive skill in modern careers?",
+        "2. How do you respond when you receive constructive feedback?",
+        "3. What area of your life currently requires deliberate practice?"
+      ]
+    }
+  ];
+
+  // =========================================================
+  // 3. إدارة الحالة والتقدم
+  // =========================================================
+  let currentUser = null;
+  let state = {
+    currentLevel: "A2-1",
+    completedSessions: [],
+    savedWords: {}
+  };
+
+  async function initApp() {
+    loadLocalState();
+    renderLevels();
+    loadLesson(state.currentLevel);
+
+    if (supabaseClient) {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session?.user) {
+        await handleUserLoggedIn(session.user);
+      }
+    }
+  }
+
+  function loadLocalState() {
+    const raw = localStorage.getItem("rts_progress");
+    if (raw) {
+      try { state = { ...state, ...JSON.parse(raw) }; } catch (e) {}
+    }
+  }
+
+  function saveLocalState() {
+    localStorage.setItem("rts_progress", JSON.stringify(state));
+  }
+
+  function renderLevels() {
+    const grid = document.getElementById("levelGrid");
+    grid.innerHTML = "";
+    CURRICULUM.forEach(item => {
+      const btn = document.createElement("button");
+      const isDone = state.completedSessions.includes(item.id);
+      btn.className = "level-btn" + (item.id === state.currentLevel ? " active" : "") + (isDone ? " done" : "");
+      btn.innerHTML = `${item.label}<br><small style="color:var(--muted);">${isDone ? "✓ مكتمل" : "ابدأ"}</small>`;
+      btn.onclick = () => loadLesson(item.id);
+      grid.appendChild(btn);
+    });
+    document.getElementById("progressSummary").textContent =
+      `الجلسات المكتملة: ${state.completedSessions.length} / ${CURRICULUM.length}`;
+  }
+
+  function loadLesson(id) {
+    state.currentLevel = id;
+    saveLocalState();
+    renderLevels();
+
+    const lesson = CURRICULUM.find(l => l.id === id) || CURRICULUM[0];
+    document.getElementById("lessonTitle").textContent = lesson.title;
+    document.getElementById("lessonDesc").textContent = lesson.desc;
+    document.getElementById("passageText").textContent = lesson.passage;
+
+    const vocabDiv = document.getElementById("vocabList");
+    vocabDiv.innerHTML = "";
+    lesson.vocab.forEach(word => {
+      const chip = document.createElement("span");
+      chip.className = "vocab-chip";
+      chip.dataset.word = word.toLowerCase();
+      chip.textContent = "🔊 " + word;
+      chip.onclick = () => speakText(word);
+      vocabDiv.appendChild(chip);
+    });
+
+    const promptsDiv = document.getElementById("promptsContainer");
+    promptsDiv.innerHTML = lesson.prompts.map(p => `<div class="prompt-box">${p}</div>`).join("");
+
+    document.getElementById("outputText").value = state.savedWords[id]?.text || "";
+    document.getElementById("saveFeedback").textContent = "";
+    checkUsedWords();
+  }
+
+  function checkUsedWords() {
+    const text = document.getElementById("outputText").value.toLowerCase();
+    const chips = document.querySelectorAll(".vocab-chip");
+    let count = 0;
+    chips.forEach(chip => {
+      const w = chip.dataset.word;
+      if (text.includes(w)) {
+        chip.classList.add("used");
+        count++;
+      } else {
+        chip.classList.remove("used");
+      }
+    });
+    document.getElementById("wordMatchCounter").textContent = `الكلمات المستخدمة: ${count} / ${chips.length}`;
+  }
+
+  // =========================================================
+  // 4. النطق الصوتي
+  // =========================================================
+  function speakText(txt) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(txt);
+    utter.lang = "en-US";
+    utter.rate = 0.92;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function speakPassage() {
+    const lesson = CURRICULUM.find(l => l.id === state.currentLevel);
+    if (lesson) speakText(lesson.passage);
+  }
+
+  function stopSpeech() {
+    window.speechSynthesis.cancel();
+  }
+
+  function copyForAI() {
+    const lesson = CURRICULUM.find(l => l.id === state.currentLevel);
+    const ans = document.getElementById("outputText").value.trim();
+    const prompt = `Level: ${lesson.id} (${lesson.title})\nTarget words: ${lesson.vocab.join(", ")}\nMy spoken/written response:\n"${ans}"\n\nPlease correct my grammar, suggest more natural phrasing, and ask me one follow-up speaking question.`;
+    navigator.clipboard.writeText(prompt);
+    document.getElementById("saveFeedback").textContent = "تم نسخ إجابتك مع تعليمات التصحيح! الصقها في المحادثة لتقييمها.";
+  }
+
+  // =========================================================
+  // 5. حفظ التقدم (محلي + Supabase)
+  // =========================================================
+  async function completeSession() {
+    const id = state.currentLevel;
+    const text = document.getElementById("outputText").value.trim();
+    if (!state.completedSessions.includes(id)) {
+      state.completedSessions.push(id);
+    }
+    state.savedWords[id] = { text, completedAt: new Date().toISOString() };
+    saveLocalState();
+    renderLevels();
+
+    if (supabaseClient && currentUser) {
+      const { error } = await supabaseClient.from("user_progress").upsert({
+        user_id: currentUser.id,
+        email: currentUser.email,
+        current_level: state.currentLevel,
+        completed_sessions: state.completedSessions,
+        saved_words: state.savedWords,
+        updated_at: new Date().toISOString()
+      });
+      if (error) {
+        document.getElementById("saveFeedback").textContent = "تم الحفظ محلياً (تعذر الحفظ السحابي: " + error.message + ")";
+      } else {
+        document.getElementById("saveFeedback").textContent = "✅ تم حفظ تقدمك في حسابك السحابي بنجاح!";
+      }
+    } else {
+      document.getElementById("saveFeedback").textContent = "✅ تم حفظ الجلسة في المتصفح (سجّل الدخول بالإيميل لحفظها في السحابة).";
+    }
+  }
+
+  // =========================================================
+  // 6. الدخول بالإيميل عبر Supabase
+  // =========================================================
+  function toggleAuthBox() {
+    document.getElementById("authCard").classList.toggle("hidden");
+  }
+
+  async function signUpEmail() {
+    if (!supabaseClient) {
+      document.getElementById("authMessage").textContent = "يرجى إضافة SUPABASE_URL و SUPABASE_ANON_KEY داخل الكود أولاً.";
+      return;
+    }
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const { data, error } = await supabaseClient.auth.signUp({ email, password });
+    if (error) {
+      document.getElementById("authMessage").textContent = "خطأ: " + error.message;
+    } else {
+      document.getElementById("authMessage").textContent = "تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتأكيد الحساب أو سجّل الدخول.";
+      if (data.user && data.session) await handleUserLoggedIn(data.user);
+    }
+  }
+
+  async function signInEmail() {
+    if (!supabaseClient) {
+      document.getElementById("authMessage").textContent = "يرجى إضافة SUPABASE_URL و SUPABASE_ANON_KEY داخل الكود أولاً.";
+      return;
+    }
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) {
+      document.getElementById("authMessage").textContent = "خطأ في الدخول: " + error.message;
+    } else if (data.user) {
+      await handleUserLoggedIn(data.user);
+      document.getElementById("authCard").classList.add("hidden");
+    }
+  }
+
+  async function handleUserLoggedIn(user) {
+    currentUser = user;
+    document.getElementById("userEmailDisplay").textContent = "مسجل: " + user.email;
+    document.getElementById("toggleAuthBtn").classList.add("hidden");
+    document.getElementById("logoutBtn").classList.remove("hidden");
+
+    const { data } = await supabaseClient
+      .from("user_progress")
+      .select("*")
+      .eq("user_id", user.id)
+      .single();
+
+    if (data) {
+      state.currentLevel = data.current_level || state.currentLevel;
+      state.completedSessions = data.completed_sessions || state.completedSessions;
+      state.savedWords = data.saved_words || state.savedWords;
+      saveLocalState();
+      renderLevels();
+      loadLesson(state.currentLevel);
+    }
+  }
+
+  async function logoutUser() {
+    if (supabaseClient) await supabaseClient.auth.signOut();
+    currentUser = null;
+    document.getElementById("userEmailDisplay").textContent = "وضع الزائر (حفظ محلي)";
+    document.getElementById("toggleAuthBtn").classList.remove("hidden");
+    document.getElementById("logoutBtn").classList.add("hidden");
+  }
+
+  initApp();
+</script>
+</body>
+</html>
